@@ -1,0 +1,84 @@
+name: Render video
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/render.yml
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: reel1
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: 00, frames: "0-102" }
+          - { part: 01, frames: "103-205" }
+          - { part: 02, frames: "206-308" }
+          - { part: 03, frames: "309-411" }
+          - { part: 04, frames: "412-514" }
+          - { part: 05, frames: "515-617" }
+          - { part: 06, frames: "618-720" }
+          - { part: 07, frames: "721-823" }
+          - { part: 08, frames: "824-926" }
+          - { part: 09, frames: "927-1029" }
+          - { part: 10, frames: "1030-1132" }
+          - { part: 11, frames: "1133-1235" }
+          - { part: 12, frames: "1236-1338" }
+          - { part: 13, frames: "1339-1441" }
+          - { part: 14, frames: "1442-1544" }
+          - { part: 15, frames: "1545-1647" }
+          - { part: 16, frames: "1648-1750" }
+          - { part: 17, frames: "1751-1852" }
+          - { part: 18, frames: "1853-1954" }
+          - { part: 19, frames: "1955-2056" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: reel1/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx remotion browser ensure
+      - name: Render part ${{ matrix.part }}
+        run: >-
+          npx remotion render src/index.ts VasaShort
+          part-${{ matrix.part }}.mp4
+          --codec=h264 --crf=15 --scale=1
+          --concurrency=2 --gl=swangle --timeout=300000
+          --frames=${{ matrix.frames }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.part }}
+          path: reel1/part-${{ matrix.part }}.mp4
+          retention-days: 3
+
+  join:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          merge-multiple: true
+      - name: Join all parts
+        run: |
+          ls -1 part-*.mp4 | sort > parts.txt
+          wc -l parts.txt
+          while read f; do echo "file '$f'"; done < parts.txt > join.txt
+          ffmpeg -y -f concat -safe 0 -i join.txt -c copy vasa-silent.mp4
+          ffprobe -v error -show_entries format=duration,size \
+            -show_entries stream=width,height,r_frame_rate,nb_frames,codec_name \
+            -of default=noprint_wrappers=1 vasa-silent.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vasa-silent
+          path: vasa-silent.mp4
+          retention-days: 7

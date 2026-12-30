@@ -51,7 +51,7 @@ jobs:
           npx remotion render src/index.ts VasaShort
           part-${{ matrix.part }}.mp4
           --codec=h264 --crf=15 --scale=1
-          --concurrency=2 --gl=swangle --timeout=300000
+          --concurrency=3 --gl=swangle --timeout=300000
           --frames=${{ matrix.frames }}
       - uses: actions/upload-artifact@v4
         with:
@@ -68,6 +68,8 @@ jobs:
         with:
           pattern: part-*
           merge-multiple: true
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Join all parts
         run: |
           ls -1 part-*.mp4 | sort > parts.txt

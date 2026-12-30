@@ -1,0 +1,39 @@
+name: Join parts
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run ID of the finished render (from its URL)"
+        required: true
+
+permissions:
+  actions: read
+
+jobs:
+  join:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          merge-multiple: true
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Join all parts
+        run: |
+          ls -1 part-*.mp4 | sort > parts.txt
+          wc -l parts.txt
+          while read f; do echo "file '$f'"; done < parts.txt > join.txt
+          ffmpeg -y -f concat -safe 0 -i join.txt -c copy vasa-silent.mp4
+          ffprobe -v error -show_entries format=duration,size \
+            -show_entries stream=width,height,r_frame_rate,nb_frames,codec_name \
+            -of default=noprint_wrappers=1 vasa-silent.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vasa-silent
+          path: vasa-silent.mp4
+          retention-days: 7

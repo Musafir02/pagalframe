@@ -1,0 +1,30 @@
+{
+  "dependencies": {
+    "@react-three/fiber": "9.8.2",
+    "@react-three/postprocessing": "3.2.4",
+    "@remotion/bundler": "4.0.552",
+    "@remotion/cli": "4.0.552",
+    "@remotion/renderer": "4.0.552",
+    "@remotion/three": "4.0.552",
+    "postprocessing": "6.39.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.552",
+    "three": "0.187.0"
+  },
+  "description": "Vertical cartoon story shorts with three.js and Remotion",
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/three": "0.187.0",
+    "typescript": "^5.9.3"
+  },
+  "name": "pagalframe",
+  "private": true,
+  "scripts": {
+    "render": "remotion render src/index.ts WowSignalShort out/wow-signal.mp4 --codec h264 --crf 15 --scale 1 --gl swangle",
+    "stills": "node scripts/wow-stills.mjs out/still_ 75 1",
+    "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "version": "0.1.0"
+}

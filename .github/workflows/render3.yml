@@ -1,0 +1,86 @@
+name: Render reel3
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/render3.yml
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: reel3
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: 0, frames: "0-143" }
+          - { part: 1, frames: "144-287" }
+          - { part: 2, frames: "288-431" }
+          - { part: 3, frames: "432-575" }
+          - { part: 4, frames: "576-719" }
+          - { part: 5, frames: "720-863" }
+          - { part: 6, frames: "864-1007" }
+          - { part: 7, frames: "1008-1151" }
+          - { part: 8, frames: "1152-1295" }
+          - { part: 9, frames: "1296-1439" }
+          - { part: 10, frames: "1440-1583" }
+          - { part: 11, frames: "1584-1727" }
+          - { part: 12, frames: "1728-1871" }
+          - { part: 13, frames: "1872-2015" }
+          - { part: 14, frames: "2016-2159" }
+          - { part: 15, frames: "2160-2303" }
+          - { part: 16, frames: "2304-2447" }
+          - { part: 17, frames: "2448-2591" }
+          - { part: 18, frames: "2592-2735" }
+          - { part: 19, frames: "2736-2879" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: reel3/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx remotion browser ensure
+      - name: Render part ${{ matrix.part }}
+        run: >-
+          npx remotion render src/index.ts WowSignalShort
+          wow-part-${{ matrix.part }}.mp4
+          --codec=h264 --crf=15 --scale=1
+          --concurrency=3 --gl=swangle --timeout=300000
+          --frames=${{ matrix.frames }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wow-part-${{ matrix.part }}
+          path: reel3/wow-part-${{ matrix.part }}.mp4
+          retention-days: 3
+
+  join:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wow-part-*
+          merge-multiple: true
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Join all parts
+        run: |
+          ls -1 wow-part-*.mp4 | sort -V > parts.txt
+          wc -l parts.txt
+          while read f; do echo "file '$f'"; done < parts.txt > join.txt
+          ffmpeg -y -f concat -safe 0 -i join.txt -c copy wow-silent.mp4
+          ffprobe -v error -show_entries format=duration,size \
+            -show_entries stream=width,height,r_frame_rate,nb_frames,codec_name \
+            -of default=noprint_wrappers=1 wow-silent.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wow-silent
+          path: wow-silent.mp4
+          retention-days: 7

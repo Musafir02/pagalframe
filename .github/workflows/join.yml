@@ -25,7 +25,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Join all parts
         run: |
-          ls -1 part-*.mp4 | sort > parts.txt
+          ls -1 part-*.mp4 | sort -V > parts.txt
           wc -l parts.txt
           while read f; do echo "file '$f'"; done < parts.txt > join.txt
           ffmpeg -y -f concat -safe 0 -i join.txt -c copy vasa-silent.mp4
